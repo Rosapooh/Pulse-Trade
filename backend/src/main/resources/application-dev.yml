@@ -1,0 +1,24 @@
+# Local development: H2 file database in PostgreSQL mode (no Docker needed).
+# Data survives restarts, so crash recovery works locally. Delete backend/data/ to start fresh.
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/ome-dev;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password:
+
+ome:
+  security:
+    jwt:
+      # DEV ONLY. Production reads JWT_SECRET (see application-prod.yml).
+      secret: dev-only-secret-change-me-0123456789abcdef
+      ttl: 8h
+    users:
+      # DEV ONLY demo traders. {noop} = plain text; use {bcrypt} hashes in production.
+      - username: alice
+        password: "{noop}alice123"
+      - username: bob
+        password: "{noop}bob123"
+
+logging:
+  level:
+    com.ome: DEBUG

@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ome}
+    username: ${DB_USERNAME:ome}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+
+ome:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}          # required, >= 32 chars; startup fails without it
+      ttl: ${JWT_TTL:1h}
+    # users: provide via env/config with {bcrypt} hashes, e.g. OME_SECURITY_USERS_0_USERNAME / _PASSWORD
+
+logging:
+  level:
+    root: INFO
+    com.ome: INFO

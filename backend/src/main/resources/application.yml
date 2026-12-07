@@ -1,0 +1,140 @@
+spring:
+  jackson:
+    mapper:
+      accept-case-insensitive-enums: true   # "buy" and "BUY" both accepted
+  application:
+    name: order-matching-engine
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration   # schema is owned by these migrations
+
+server:
+  port: ${PORT:${SERVER_PORT:8080}}   # PORT: set by hosts like Render
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics, prometheus
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true          # /actuator/health/liveness and /readiness for orchestrators
+  metrics:
+    tags:
+      application: order-matching-engine
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # lets Prometheus compute API p99 (histogram_quantile)
+
+ome:
+  instruments:
+    - symbol: BTC-USD
+      tick-size: 0.01
+      lot-size: 0.0001
+      max-order-quantity: 100          # BTC
+      max-order-notional: 5000000      # USD
+      price-band-percent: 10           # ±10% of the reference (index) price
+      reference-price: 47700           # fallback only, when the live feed is unreachable (≈ Dec 2026)
+      market-maker-quantity: 0.05      # BTC at the best level; deeper levels are bigger
+    - symbol: ETH-USD
+      tick-size: 0.01
+      lot-size: 0.001
+      max-order-quantity: 1000         # ETH
+      max-order-notional: 2000000      # USD
+      price-band-percent: 10
+      reference-price: 1480
+      market-maker-quantity: 0.5
+    # Reference prices below are fallbacks only (Coinbase, Dec 2026); the live feed replaces them.
+    # Market-maker sizes are ~2,500 USD at the best level, like BTC and ETH.
+    - symbol: SOL-USD
+      tick-size: 0.01
+      lot-size: 0.01
+      max-order-quantity: 20000
+      max-order-notional: 1000000
+      price-band-percent: 10
+      reference-price: 61.38
+      market-maker-quantity: 40
+    - symbol: XRP-USD
+      tick-size: 0.0001
+      lot-size: 0.1
+      max-order-quantity: 1000000
+      max-order-notional: 1000000
+      price-band-percent: 10
+      reference-price: 0.7884
+      market-maker-quantity: 3000
+    - symbol: DOGE-USD
+      tick-size: 0.00001
+      lot-size: 1
+      max-order-quantity: 10000000
+      max-order-notional: 1000000
+      price-band-percent: 10
+      reference-price: 0.04936
+      market-maker-quantity: 50000
+    - symbol: ADA-USD
+      tick-size: 0.00001
+      lot-size: 1
+      max-order-quantity: 5000000
+      max-order-notional: 1000000
+      price-band-percent: 10
+      reference-price: 0.13022
+      market-maker-quantity: 20000
+    - symbol: LTC-USD
+      tick-size: 0.001
+      lot-size: 0.001
+      max-order-quantity: 20000
+      max-order-notional: 1000000
+      price-band-percent: 10
+      reference-price: 34.923
+      market-maker-quantity: 70
+    - symbol: LINK-USD
+      tick-size: 0.001
+      lot-size: 0.01
+      max-order-quantity: 100000
+      max-order-notional: 1000000
+      price-band-percent: 10
+      reference-price: 7.49
+      market-maker-quantity: 300
+    - symbol: AVAX-USD
+      tick-size: 0.001
+      lot-size: 0.01
+      max-order-quantity: 100000
+      max-order-notional: 1000000
+      price-band-percent: 10
+      reference-price: 5.659
+      market-maker-quantity: 400
+  engine:
+    queue-capacity: 10000      # max pending commands per symbol before QUEUE_FULL
+    shutdown-timeout: 10s      # time allowed to drain queues on shutdown
+    request-timeout: 5s        # max time an API call waits for the engine
+  persistence:
+    snapshot-interval: 10000          # snapshot every N commands per symbol
+    snapshots-to-keep: 3
+    projection-queue-capacity: 100000 # pending history writes before the engine blocks
+    projection-batch-size: 500
+  reference-prices:
+    provider: coinbase         # live prices from Coinbase public market data; "none" = use reference-price
+    refresh-interval: 2s
+    timeout: 3s
+    stale-after: 30s
+  market-maker:
+    enabled: true              # keeps buy/sell quotes around the reference price
+    account: market-maker      # its trading account (cannot log in)
+    levels: 5                  # quote levels per side
+    spread-bps: 2              # best quotes 0.02% from the reference price
+    step-bps: 3                # 0.03% between levels
+    refresh-interval: 2s
+  accounts:
+    enabled: true              # balance checks
+    starting-balances: {}      # new accounts start empty; traders fund them with (virtual) deposits
+    max-deposit-usd: 1000000   # largest single deposit, valued at the live price
+    unlimited: []              # accounts not balance-checked (the market maker is always exempt)
+  market-data:
+    recent-trades: 1000        # trades kept in memory per symbol for GET /api/trades
+  cors:
+    allowed-origins:
+      - ${FRONTEND_ORIGIN:http://localhost:5173}

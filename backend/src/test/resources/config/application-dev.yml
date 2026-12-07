@@ -1,0 +1,45 @@
+# Test-only overrides. Must be profile-specific: in Spring Boot a profile file (application-dev.yml)
+# beats a non-profile file at any location, and classpath:/config/ beats classpath:/ for the same profile.
+# Every Spring test context gets its own private in-memory database, so contexts cached by
+# the test framework never share (or fight over) one journal.
+spring:
+  datasource:
+    url: jdbc:h2:mem:test-${random.uuid};MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+
+logging:
+  level:
+    com.ome: INFO
+
+ome:
+  # Tests must not depend on the internet or a background bot: no live feed (configured
+  # reference prices are used instead) and no market maker unless a test enables it.
+  # Instruments are restated (YAML lists can't be partially overridden) with a BTC reference of
+  # 50,000, which is the price level the tests trade at.
+  instruments:
+    - symbol: BTC-USD
+      tick-size: 0.01
+      lot-size: 0.0001
+      max-order-quantity: 100
+      max-order-notional: 5000000
+      price-band-percent: 10
+      reference-price: 50000
+      market-maker-quantity: 0.05
+    - symbol: ETH-USD
+      tick-size: 0.01
+      lot-size: 0.001
+      max-order-quantity: 1000
+      max-order-notional: 2000000
+      price-band-percent: 10
+      reference-price: 3000
+      market-maker-quantity: 0.5
+  reference-prices:
+    provider: none
+  market-maker:
+    enabled: false
+  accounts:
+    # Large balances so tests that trade freely between alice and bob test what they were written
+    # for; account-specific tests set realistic balances themselves.
+    starting-balances:
+      USD: 1000000000
+      BTC: 100000
+      ETH: 1000000

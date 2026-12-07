@@ -1,0 +1,65 @@
+# Alerting rules for the order matching engine. Every metric used here is checked to exist by
+# MonitoringIntegrationTest, so a renamed metric breaks the build instead of silencing an alert.
+groups:
+  - name: ome
+    rules:
+      - alert: OmeBackendDown
+        expr: up{job="ome-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backend is not being scraped (down or unreachable)"
+          runbook: "docs/operations.md#backend-down"
+
+      - alert: OmeJournalWriteFailures
+        expr: increase(ome_sequencer_journal_failures_total[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Orders for {{ $labels.symbol }} are being refused: the journal (database) write failed"
+          runbook: "docs/operations.md#journal-failures"
+
+      - alert: OmeSequencerBacklog
+        expr: max by (symbol) (ome_sequencer_queue_size) > 1000
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.symbol }} has {{ $value }} commands queued; the engine is not keeping up"
+          runbook: "docs/operations.md#backlog"
+
+      - alert: OmeProjectionLag
+        expr: ome_projection_lag > 10000
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Order/trade history is {{ $value }} changes behind the engine"
+          runbook: "docs/operations.md#projection-lag"
+
+      - alert: OmeMatchLatencyHigh
+        expr: histogram_quantile(0.99, sum by (le, symbol) (rate(ome_engine_match_seconds_bucket[5m]))) > 0.001
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p99 matching time on {{ $labels.symbol }} is above 1 ms"
+
+      - alert: OmeJournalLatencyHigh
+        expr: histogram_quantile(0.99, sum by (le, symbol) (rate(ome_sequencer_journal_seconds_bucket[5m]))) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p99 journal write on {{ $labels.symbol }} is above 10 ms (slow database?)"
+
+      - alert: OmeHttpErrorRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 1e-9) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 1% of API requests fail with 5xx"

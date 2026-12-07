@@ -1,0 +1,36 @@
+# Render Blueprint: one web service (website + API + WebSocket) and a Postgres database.
+# Render dashboard → New → Blueprint → pick this repository. See docs/deploy-render.md.
+services:
+  - type: web
+    name: pulse-trade
+    runtime: docker
+    dockerfilePath: ./render.Dockerfile
+    dockerContext: .
+    plan: free                    # spins down after 15 min without traffic; "starter" stays on
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pulse-trade-db
+          property: connectionString
+      # No nginx in front here, so keep metrics private and health terse.
+      - key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+        value: health,info
+      - key: MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS
+        value: never
+      - key: JWT_SECRET
+        generateValue: true       # random 256-bit secret, created once
+      - key: OME_SECURITY_USERS_0_USERNAME
+        value: alice
+      - key: OME_SECURITY_USERS_0_PASSWORD
+        sync: false               # asked for when you create the Blueprint: a {bcrypt} hash
+      - key: OME_SECURITY_USERS_1_USERNAME
+        value: bob
+      - key: OME_SECURITY_USERS_1_PASSWORD
+        sync: false
+
+databases:
+  - name: pulse-trade-db
+    databaseName: ome
+    user: ome
+    plan: free                    # free Render Postgres expires after 30 days; use a paid plan to keep data
