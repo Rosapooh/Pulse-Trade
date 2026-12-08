@@ -7,6 +7,12 @@ export type TimeInForce = 'GTC' | 'IOC' | 'FOK';
 export type OrderStatus = 'NEW' | 'PARTIALLY_FILLED' | 'FILLED' | 'CANCELLED' | 'REJECTED';
 export type CancelReason = 'USER_REQUESTED' | 'UNFILLED_REMAINDER' | 'FOK_NOT_FILLABLE';
 
+/** A new guest account: the browser keeps username and password to sign in again later. */
+export interface GuestResponse extends TokenResponse {
+  username: string;
+  password: string;
+}
+
 export interface TokenResponse {
   accessToken: string;
   tokenType: 'Bearer';

@@ -66,6 +66,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
+    @ExceptionHandler(RegistrationRejectedException.class)
+    public ResponseEntity<ProblemDetail> registrationRejected(RegistrationRejectedException ex) {
+        HttpStatus status = ex.conflict() ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
+        ProblemDetail body = problem(status, "Sign-up rejected", ex.getMessage());
+        body.setProperty("errors", ex.errors());
+        return ResponseEntity.status(status).body(body);
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ProblemDetail> tooManyRequests(TooManyRequestsException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "300")
+                .body(problem(HttpStatus.TOO_MANY_REQUESTS, "Too many requests", ex.getMessage()));
+    }
+
     @ExceptionHandler(InstrumentNotFoundException.class)
     public ResponseEntity<ProblemDetail> instrumentNotFound(InstrumentNotFoundException ex) {
         return respond(HttpStatus.NOT_FOUND, "Instrument not found", ex.getMessage());

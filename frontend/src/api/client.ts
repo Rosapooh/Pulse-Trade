@@ -1,6 +1,7 @@
 import type {
   Account,
   FieldError,
+  GuestResponse,
   Instrument,
   Order,
   OrderBookMessage,
@@ -54,6 +55,16 @@ export class ApiClient {
 
   login(username: string, password: string): Promise<TokenResponse> {
     return this.request('POST', '/api/auth/token', { body: { username, password }, auth: false });
+  }
+
+  /** Creates an account and returns a token for it (signed in at once). */
+  register(username: string, password: string): Promise<TokenResponse> {
+    return this.request('POST', '/api/auth/register', { body: { username, password }, auth: false });
+  }
+
+  /** Creates a guest account with a random name and password. */
+  guest(): Promise<GuestResponse> {
+    return this.request('POST', '/api/auth/guest', { auth: false });
   }
 
   instruments(): Promise<Instrument[]> {

@@ -5,7 +5,7 @@ import type { ConnectionStatus, MarketStream } from '../api/stream';
 
 /** The REST operations the UI uses (an ApiClient, or a fake in tests). */
 export type Api = Pick<ApiClient,
-  'login' | 'instruments' | 'orderBook' | 'trades' | 'referencePrice' | 'placeOrder' | 'listOrders' | 'cancelOrder' | 'account' | 'deposit'>;
+  'login' | 'register' | 'guest' | 'instruments' | 'orderBook' | 'trades' | 'referencePrice' | 'placeOrder' | 'listOrders' | 'cancelOrder' | 'account' | 'deposit'>;
 
 export interface Services {
   api: Api;

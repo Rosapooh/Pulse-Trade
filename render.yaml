@@ -20,14 +20,9 @@ services:
         value: never
       - key: JWT_SECRET
         generateValue: true       # random 256-bit secret, created once
-      - key: OME_SECURITY_USERS_0_USERNAME
-        value: alice
-      - key: OME_SECURITY_USERS_0_PASSWORD
-        sync: false               # asked for when you create the Blueprint: a {bcrypt} hash
-      - key: OME_SECURITY_USERS_1_USERNAME
-        value: bob
-      - key: OME_SECURITY_USERS_1_PASSWORD
-        sync: false
+      - key: JWT_TTL
+        value: 12h                # how long a sign-in lasts
+      # Visitors create their own accounts (sign-up or one-click guest), so no users are configured.
 
 databases:
   - name: pulse-trade-db

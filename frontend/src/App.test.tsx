@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -103,12 +103,48 @@ describe('App', () => {
     expect(within(toasts).queryByText('Order #50 partially filled')).not.toBeInTheDocument();
   });
 
-  it('demo account buttons sign in with one click', async () => {
-    const { api } = renderWithServices(<App />);
+  it('anyone can try it as a guest in one click, and comes back to the same guest account', async () => {
+    const { api, session } = renderWithServices(<App />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Continue as bob' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Try it as a guest' }));
 
-    expect(api.login).toHaveBeenCalledWith('bob', 'bob123');
+    expect(api.guest).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('form', { name: 'Place order' })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('pulse.guest.v1')!)).toEqual({ username: 'guest-abc234', password: 'guest-secret' });
+
+    act(() => session.clear()); // signed out (or the token expired): the browser still knows the guest
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue as guest-abc234' }));
+    expect(api.login).toHaveBeenCalledWith('guest-abc234', 'guest-secret');
+    expect(api.guest).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes a new guest if the saved one is no longer known to the server', async () => {
+    localStorage.setItem('pulse.guest.v1', JSON.stringify({ username: 'guest-old111', password: 'x' }));
+    const api = fakeApi({ login: vi.fn().mockRejectedValue(new ApiError(401, 'Authentication failed', '')) });
+    renderWithServices(<App />, { api });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue as guest-old111' }));
+
+    await waitFor(() => expect(api.guest).toHaveBeenCalled());
+    expect(JSON.parse(localStorage.getItem('pulse.guest.v1')!).username).toBe('guest-abc234');
+  });
+
+  it('creates an account and signs in, showing the server\'s reason if the name is taken', async () => {
+    const api = fakeApi({ register: vi.fn()
+      .mockRejectedValueOnce(new ApiError(409, 'Sign-up rejected', 'That username is taken',
+        [{ field: 'username', code: 'USERNAME_TAKEN', message: 'That username is taken' }]))
+      .mockResolvedValue({ accessToken: 'token-new', tokenType: 'Bearer', expiresIn: 3600 }) });
+    renderWithServices(<App />, { api });
+
+    await userEvent.click(await screen.findByRole('tab', { name: 'Create account' }));
+    const form = screen.getByRole('form', { name: 'Create account' });
+    await userEvent.type(within(form).getByLabelText('Username'), 'Carol');
+    await userEvent.type(within(form).getByLabelText('Password'), 'correct horse');
+    await userEvent.click(within(form).getByRole('button', { name: 'Create account' }));
+
+    expect(api.register).toHaveBeenCalledWith('carol', 'correct horse');
+    expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken');
+    await userEvent.click(within(form).getByRole('button', { name: 'Create account' }));
     expect(await screen.findByRole('form', { name: 'Place order' })).toBeInTheDocument();
   });
 

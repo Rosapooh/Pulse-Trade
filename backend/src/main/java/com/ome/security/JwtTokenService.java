@@ -50,7 +50,12 @@ public class JwtTokenService {
         if (!user.isEnabled() || !passwordEncoder.matches(password, user.getPassword())) {
             throw new BadCredentialsException("Invalid username or password");
         }
-        return new TokenResponse(tokenFor(user.getUsername()), "Bearer", ttl.toSeconds());
+        return tokenResponseFor(user.getUsername());
+    }
+
+    /** A token for an account that is already authenticated (e.g. just registered). */
+    public TokenResponse tokenResponseFor(String username) {
+        return new TokenResponse(tokenFor(username), "Bearer", ttl.toSeconds());
     }
 
     String tokenFor(String subject) {

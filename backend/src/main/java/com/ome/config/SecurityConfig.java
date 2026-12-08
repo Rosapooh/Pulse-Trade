@@ -1,15 +1,19 @@
 package com.ome.config;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import com.ome.persistence.UserRepository;
+import com.ome.security.AccountUserDetailsService;
 import com.ome.security.JwtTokenService;
+import com.ome.security.RateLimiter;
+import com.ome.security.RegistrationService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -19,13 +23,17 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 import java.util.List;
 
 /**
@@ -47,7 +55,7 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/auth/token").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/token", "/api/auth/register", "/api/auth/guest").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/instruments/**", "/api/orderbook/**", "/api/trades/**", "/api/reference/**").permitAll()
                         // /actuator/prometheus: scraped inside the private network; nginx does not expose it
                         // the website itself, when this app serves it (single-service hosting, e.g. Render)
@@ -85,12 +93,35 @@ public class SecurityConfig {
     }
 
     @Bean
-    public UserDetailsService userDetailsService(OmeProperties properties) {
-        // Phase 6+: replace with a database-backed user store.
-        List<UserDetails> users = properties.security().users().stream()
-                .map(u -> User.withUsername(u.username()).password(u.password()).roles("TRADER").build())
-                .toList();
-        return new InMemoryUserDetailsManager(users);
+    public UserRepository userRepository(JdbcTemplate jdbc) {
+        return new UserRepository(jdbc);
+    }
+
+    /** Configured users (environment) first, then traders who signed up on the website. */
+    @Bean
+    public AccountUserDetailsService userDetailsService(OmeProperties properties, UserRepository users) {
+        Map<String, String> configured = new LinkedHashMap<>();
+        properties.security().users().forEach(u -> configured.put(u.username(), u.password()));
+        return new AccountUserDetailsService(configured, users);
+    }
+
+    @Bean
+    public RegistrationService registrationService(UserRepository users, AccountUserDetailsService userDetails,
+            PasswordEncoder passwordEncoder, JwtTokenService tokens, OmeProperties properties, Clock clock,
+            @Value("${ome.security.registration.per-client-per-hour:5}") int perClientPerHour,
+            @Value("${ome.security.registration.per-hour:300}") int perHour) {
+        Set<String> reserved = new HashSet<>(properties.accounts().unlimited());
+        reserved.add(properties.marketMaker().account());
+        return new RegistrationService(users, userDetails, passwordEncoder, tokens, reserved,
+                new RateLimiter(perClientPerHour, Duration.ofHours(1), clock),
+                new RateLimiter(perHour, Duration.ofHours(1), clock), clock);
+    }
+
+    /** Failed sign-ins allowed per client address in 10 minutes before it is throttled. */
+    @Bean
+    public RateLimiter failedLoginLimiter(Clock clock,
+            @Value("${ome.security.failed-logins-per-10-minutes:20}") int failedLogins) {
+        return new RateLimiter(failedLogins, Duration.ofMinutes(10), clock);
     }
 
     @Bean

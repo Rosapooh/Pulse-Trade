@@ -26,5 +26,12 @@ public enum ErrorCode {
     /** The asset is not traded here (only USD and the coins of listed markets). */
     UNKNOWN_ASSET,
     /** A single deposit is worth more than the configured maximum. */
-    MAX_DEPOSIT_EXCEEDED
+    MAX_DEPOSIT_EXCEEDED,
+    // sign-up
+    /** 3–20 characters: lowercase letters, digits, "_" or "-", starting with a letter or digit. */
+    INVALID_USERNAME,
+    /** The username is already registered or reserved. */
+    USERNAME_TAKEN,
+    /** Password must be 8–72 characters. */
+    WEAK_PASSWORD
 }

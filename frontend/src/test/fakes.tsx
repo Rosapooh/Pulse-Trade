@@ -59,6 +59,9 @@ export type FakeApi = { [K in keyof Api]: Mock };
 export function fakeApi(overrides: Partial<FakeApi> = {}): FakeApi {
   return {
     login: vi.fn().mockResolvedValue({ accessToken: 'token-alice', tokenType: 'Bearer', expiresIn: 3600 }),
+    register: vi.fn().mockResolvedValue({ accessToken: 'token-new', tokenType: 'Bearer', expiresIn: 3600 }),
+    guest: vi.fn().mockResolvedValue({ username: 'guest-abc234', password: 'guest-secret', accessToken: 'token-guest',
+      tokenType: 'Bearer', expiresIn: 3600 }),
     instruments: vi.fn().mockResolvedValue([BTC, ETH]),
     orderBook: vi.fn().mockImplementation((symbol: string) => Promise.resolve(book(symbol, 0))),
     trades: vi.fn().mockResolvedValue([]),

@@ -29,29 +29,15 @@ git push -u origin main
 `.env` (your local secrets) is in `.gitignore`, so it is never uploaded. Check that
 `git status` doesn't list it before you push.
 
-## 2. Make password hashes for your traders
-
-Passwords are stored as bcrypt hashes, never as plain text. For each user, pick a new password.
-Don't reuse the demo `alice123`: the site will be public. Then hash it (Docker Desktop must be running):
-
-```bash
-docker run --rm httpd:2.4-alpine sh -c "htpasswd -nbBC 10 x YourNewPassword | cut -d: -f2 | sed s/2y/2a/"
-```
-
-This works in PowerShell and bash. Use only letters and digits in the password, so the shell
-leaves it alone. Put `{bcrypt}` in front of the output, e.g. `{bcrypt}$2a$10$abc...`.
-
-## 3. Create the Blueprint on Render
+## 2. Create the Blueprint on Render
 
 1. Sign in at <https://dashboard.render.com> and connect your GitHub account.
 2. Click **New → Blueprint** and pick the repository. Render reads `render.yaml`.
-3. It asks for the values marked `sync: false`. Paste the hashes from step 2:
-   - `OME_SECURITY_USERS_0_PASSWORD`: alice's `{bcrypt}...` hash
-   - `OME_SECURITY_USERS_1_PASSWORD`: bob's `{bcrypt}...` hash
-4. Click **Apply**. Render creates the database, generates `JWT_SECRET`, builds the image
+3. Click **Apply**. Render creates the database, generates `JWT_SECRET`, builds the image
    (about 5–10 minutes the first time), and starts the service.
-5. When the service shows **Live**, open its address, e.g. `https://pulse-trade.onrender.com`.
-   Sign in, deposit virtual funds in the Portfolio, and trade.
+4. When the service shows **Live**, open its address, e.g. `https://pulse-trade.onrender.com`.
+   Share that link: visitors click **Try it as a guest** (or create an account), deposit
+   virtual funds in the Portfolio, and trade.
 
 Every `git push` to the main branch redeploys automatically.
 
